@@ -237,7 +237,7 @@ export function mapGeminiToAnthropic(
   }
 
   if (geminiBody.contents) {
-    for (const item of geminiBody.contents) {
+    for (const [turnIndex, item] of geminiBody.contents.entries()) {
       if (item.parts) {
         assertUserImageParts(item.parts, item.role || 'user');
         const hasFunctionCall = item.parts.some((p) => p.functionCall);
@@ -246,10 +246,10 @@ export function mapGeminiToAnthropic(
 
         if (hasFunctionCall && item.role === 'model') {
           const contentBlocks: AnthropicContentBlock[] = [];
-          for (const p of item.parts) {
+          for (const [partIndex, p] of item.parts.entries()) {
             if (p.text) contentBlocks.push({ type: 'text', text: p.text });
             if (p.functionCall) {
-              const callId = p.functionCall.id || 'call_' + Math.random().toString(36).slice(2, 10);
+              const callId = p.functionCall.id || `call_${turnIndex}_${partIndex}_${p.functionCall.name}`;
               const ids = historyCallIds.get(p.functionCall.name) || [];
               ids.push(callId);
               historyCallIds.set(p.functionCall.name, ids);

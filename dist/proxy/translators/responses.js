@@ -156,7 +156,8 @@ function mapResponsesChunkToGemini(event, stateKey, streamKey, toolSchemas) {
     if (event.type === 'response.output_text.delta' && typeof event.delta === 'string') {
         return (0, openai_1.mapOpenAIChunkToGemini)({ choices: [{ delta: { content: event.delta } }] }, stateKey, key, toolSchemas);
     }
-    if (event.type === 'response.reasoning_summary_text.delta' && typeof event.delta === 'string') {
+    if ((event.type === 'response.reasoning_summary_text.delta' || event.type === 'response.reasoning_text.delta') &&
+        typeof event.delta === 'string') {
         return (0, openai_1.mapOpenAIChunkToGemini)({ choices: [{ delta: { reasoning_content: event.delta } }] }, stateKey, key, toolSchemas);
     }
     if (event.type === 'response.output_item.done' && event.item?.type === 'function_call') {

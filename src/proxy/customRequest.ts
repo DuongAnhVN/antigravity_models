@@ -33,6 +33,7 @@ import { subagentRouting, SubagentRoutingError } from './subagentRouting';
 import { resolveConfiguredSubagentModel } from './subagentModels';
 import { isGoogleQuotaFailure } from './googlePoolFailover';
 import { reasoningReplayCache } from './reasoningReplay';
+import { applyPromptCaching } from './promptCache';
 
 const circuits = new CircuitBreaker();
 const controllers = new Set<AbortController>();
@@ -380,15 +381,26 @@ export async function runCustomModelRequest(
                 : omitUnsupportedToolImages(prompted, detectModelCapabilities(model).supportsImages);
             const body = trimContext(guardedBody, model.contextWindow, outputBudget);
             const effectiveModel = outputBudget ? { ...model, maxOutputTokens: outputBudget } : model;
-            payload = applyRequestOptions(
-              registry.translateRequest(model.provider, body, externalName, format, stateKey) as Record<
-                string,
-                unknown
-              >,
+            const labels =
+              originalBody.labels && typeof originalBody.labels === 'object' && !Array.isArray(originalBody.labels)
+                ? (originalBody.labels as Record<string, unknown>)
+                : undefined;
+            const cacheSessionIdentity =
+              originalBody.sessionId || originalBody.conversationId || labels?.cascade_id;
+            payload = applyPromptCaching(
+              applyRequestOptions(
+                registry.translateRequest(model.provider, body, externalName, format, stateKey) as Record<
+                  string,
+                  unknown
+                >,
+                effectiveModel,
+                format,
+                isStream,
+                compactionEffort,
+              ),
               effectiveModel,
               format,
-              isStream,
-              compactionEffort,
+              cacheSessionIdentity,
             );
             const target =
               cloudCode || model.rawUrl

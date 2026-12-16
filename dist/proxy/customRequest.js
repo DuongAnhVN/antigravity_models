@@ -58,6 +58,7 @@ const subagentRouting_1 = require("./subagentRouting");
 const subagentModels_1 = require("./subagentModels");
 const googlePoolFailover_1 = require("./googlePoolFailover");
 const reasoningReplay_1 = require("./reasoningReplay");
+const promptCache_1 = require("./promptCache");
 const circuits = new circuitBreaker_1.CircuitBreaker();
 const controllers = new Set();
 const counts = {
@@ -383,7 +384,11 @@ async function runCustomModelRequest(res, primary, originalBody, isStream, allMo
                             : (0, images_1.omitUnsupportedToolImages)(prompted, (0, modelUtils_1.detectModelCapabilities)(model).supportsImages);
                         const body = (0, requestOptions_1.trimContext)(guardedBody, model.contextWindow, outputBudget);
                         const effectiveModel = outputBudget ? { ...model, maxOutputTokens: outputBudget } : model;
-                        payload = (0, requestOptions_1.applyRequestOptions)(registry.translateRequest(model.provider, body, externalName, format, stateKey), effectiveModel, format, isStream, compactionEffort);
+                        const labels = originalBody.labels && typeof originalBody.labels === 'object' && !Array.isArray(originalBody.labels)
+                            ? originalBody.labels
+                            : undefined;
+                        const cacheSessionIdentity = originalBody.sessionId || originalBody.conversationId || labels?.cascade_id;
+                        payload = (0, promptCache_1.applyPromptCaching)((0, requestOptions_1.applyRequestOptions)(registry.translateRequest(model.provider, body, externalName, format, stateKey), effectiveModel, format, isStream, compactionEffort), effectiveModel, format, cacheSessionIdentity);
                         const target = cloudCode || model.rawUrl
                             ? model.apiUrl
                             : registry.getProviderUrl(model.apiUrl, externalName, isStream, registry.getTranslator(model.provider, format));
